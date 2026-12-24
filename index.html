@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Anything But Metric</title>
+<meta name="claude:search" content="A playful phone app that answers how far, heavy, tall, big, long or fast something is in silly objects such as Popsicles, llamas, pennies and garden gnomes. You pick a place or thing, then tap an object to measure with. Bright flat colours with cartoon drawings lined up in a row. Also called a funny unit converter or banana-for-scale calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How far is it? In Popsicles, please.">
+<meta name="theme-color" content="#54c1ee">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Titan+One&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-cat="distance">
+<header>
+  <h1>Anything But Metric</h1>
+  <div id="ask"></div>
+</header>
+<main>
+  <section id="hero" aria-live="polite">
+    <p id="lead"></p>
+    <p id="count"></p>
+    <p id="noun"></p>
+    <p id="note"></p>
+    <div id="parade" aria-hidden="true"></div>
+  </section>
+  <section id="pick">
+    <div class="row">
+      <h2>Measure it in</h2>
+      <button id="random" type="button">Surprise me</button>
+    </div>
+    <div id="units" role="group" aria-label="Objects to measure with"></div>
+    <div class="row">
+      <button id="share" type="button">Share this fact</button>
+      <details id="real"><summary>The boring answer</summary><p id="boring"></p></details>
+    </div>
+    <p class="small">Object sizes are typical ones, so results are about right. Distances are in a straight line, as the angry goose flies. Place search by <a href="https://photon.komoot.io">Photon</a>, using data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Your exact location stays on your phone; searches send only what you type and your rough area.</p>
+  </section>
+</main>
+<nav id="tabs" aria-label="What to measure"></nav>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
