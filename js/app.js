@@ -1,6 +1,6 @@
 import { CATEGORIES, PLACES } from './data.js';
 import { ICONS } from './icons.js';
-import { metresBetween, niceNumber, measure, realAnswer, cleanQuery, findPlaces } from './convert.js';
+import { metresBetween, niceNumber, measure, realAnswer, cleanQuery, findPlaces, parseAmount } from './convert.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -12,7 +12,8 @@ const state = {
   unit: {},                       // category -> chosen object id
   to: PLACES.find((p) => p.name === 'The Eiffel Tower'),
   from: PLACES[0],                // a place, or { here: true, lat, lon }
-  subject: {},                    // category -> index into subjects, or 'custom'
+  subject: {},                    // category -> index into subjects
+  own: {},                        // category -> true when measuring a typed-in amount
   custom: {},                     // category -> { name, amount, unit }
 };
 const okPlace = (p) => p && typeof p.name === 'string' && (p.away > 0 || (Number.isFinite(p.lat) && Number.isFinite(p.lon)));
@@ -20,7 +21,9 @@ let wantHere = false;
 try {
   const s = JSON.parse(localStorage.getItem(KEY)) ?? {};
   if (CATEGORIES[s.cat]) state.cat = s.cat;
-  for (const k of ['unit', 'subject', 'custom']) if (s[k] && typeof s[k] === 'object') state[k] = s[k];
+  for (const k of ['unit', 'subject', 'custom', 'own']) if (s[k] && typeof s[k] === 'object') state[k] = s[k];
+  // Older saves marked a typed-in amount as subject 'custom'.
+  for (const k in state.subject) if (state.subject[k] === 'custom') { state.own[k] = true; delete state.subject[k]; }
   if (okPlace(s.to)) state.to = s.to;
   if (okPlace(s.from) && !s.from.away) state.from = s.from;
   wantHere = s.here === true;
@@ -38,8 +41,21 @@ const cat = () => CATEGORIES[state.cat];
 const unit = () => cat().units.find((u) => u.id === state.unit[state.cat]) ?? cat().units.find((u) => u.id === cat().first);
 const customOf = (id) => state.custom[id] ??= { name: '', amount: '', unit: Object.keys(CATEGORIES[id].inputs)[0] };
 
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+
 /** Current amount in SI plus a sentence introducing it. amount is null when there is nothing to measure yet. */
 function question() {
+  const own = state.own[state.cat] && customOf(state.cat);
+  const typed = own && parseAmount(own.amount);
+  const amount = typed && typed * (cat().inputs[own.unit] ?? 1);
+  if (own && (amount === null || !own.name.trim())) {
+    const same = `${typed?.toLocaleString('en-US', { maximumSignificantDigits: 15 })} ${own.unit} is the same as`;
+    return { amount, lead: same, say: (r) => `${same} ${r}` };
+  }
+  if (own && state.cat === 'distance') {
+    const name = capital(own.name.trim());
+    return { amount, lead: `${name} is this far away:`, say: (r) => `${name} is ${r} away` };
+  }
   if (state.cat === 'distance') {
     const { to, from } = state;
     return {
@@ -49,16 +65,9 @@ function question() {
     };
   }
   const verb = { weight: 'weighs', height: 'is as tall as', volume: 'holds', time: 'lasts', speed: 'goes as fast as' }[state.cat];
-  const i = state.subject[state.cat] ?? 0;
-  let name, amount;
-  if (i === 'custom') {
-    const c = customOf(state.cat);
-    const n = parseFloat(String(c.amount).replace(/,/g, ''));
-    name = c.name.trim() || 'your thing';
-    amount = n > 0 && Number.isFinite(n) ? n * (cat().inputs[c.unit] ?? 1) : null;
-  } else [name, amount] = cat().subjects[i] ?? cat().subjects[0];
-  name = name[0].toUpperCase() + name.slice(1);
-  return { amount, lead: `${name} ${verb}`, say: (r) => `${name} ${verb} ${r}` };
+  const preset = cat().subjects?.[state.subject[state.cat]] ?? cat().subjects[0];
+  const name = capital(own ? own.name.trim() : preset[0]);
+  return { amount: own ? amount : preset[1], lead: `${name} ${verb}`, say: (r) => `${name} ${verb} ${r}` };
 }
 
 let shown;
@@ -108,9 +117,19 @@ function choose(id) {
 
 /* ---------- the question ---------- */
 
+const OWN_HINT = { distance: 'Grandma’s house', weight: 'My truck', height: 'My brother', volume: 'My fish tank', time: 'My commute', speed: 'My bike' };
+
 function renderAsk() {
+  const own = !!state.own[state.cat];
+  $('ask').innerHTML = `<div class="mode" role="group" aria-label="What to measure">
+    <button type="button" id="m-pick" aria-pressed="${!own}">${state.cat === 'distance' ? 'Find a place' : 'Pick something'}</button>
+    <button type="button" id="m-own" aria-pressed="${own}">Enter my own</button></div><div id="fields"></div>`;
+  const mode = (on) => { state.own[state.cat] = on; save(); renderAsk(); renderResult(); $(on ? 'c-amount' : 'm-pick').focus(); };
+  $('m-pick').onclick = () => mode(false);
+  $('m-own').onclick = () => mode(true);
+  if (own) return renderOwn();
   if (state.cat === 'distance') {
-    $('ask').innerHTML = `<div class="fields">
+    $('fields').innerHTML = `<div class="fields">
       <div class="combo"><label for="to">How far is</label>
         <input id="to" type="search" role="combobox" aria-expanded="false" aria-controls="to-list" autocomplete="off" enterkeyhint="search" placeholder="A city, address or landmark"><ul id="to-list" class="list" role="listbox"></ul></div>
       <div class="combo"><label for="from">from</label><div class="from">
@@ -122,21 +141,19 @@ function renderAsk() {
     $('locate').onclick = () => locate(true);
     return;
   }
-  const c = cat(), i = state.subject[state.cat] ?? 0, own = i === 'custom', v = own && customOf(state.cat);
-  $('ask').innerHTML = `<div class="fields"><div><label for="subject">${c.ask}</label>
-    <select id="subject">${c.subjects.map(([n], j) => `<option value="${j}"${j === +i ? ' selected' : ''}>${esc(n)}</option>`).join('')}
-    <option value="custom"${own ? ' selected' : ''}>something of my own…</option></select></div>
-    ${own ? `<div class="custom"><input id="c-name" aria-label="What is it?" placeholder="My truck" maxlength="40" value="${esc(v.name)}">
-      <input id="c-amount" aria-label="Amount" inputmode="decimal" placeholder="Number" maxlength="15" value="${esc(v.amount)}">
-      <select id="c-unit" aria-label="Unit">${Object.keys(c.inputs).map((k) => `<option${k === v.unit ? ' selected' : ''}>${k}</option>`).join('')}</select></div>` : ''}</div>`;
-  $('subject').onchange = (e) => {
-    state.subject[state.cat] = e.target.value === 'custom' ? 'custom' : +e.target.value;
-    save(); renderAsk(); renderResult();
-    $(e.target.value === 'custom' ? 'c-name' : 'subject').focus();
-  };
-  if (own) for (const k of ['name', 'amount', 'unit']) {
-    $(`c-${k}`).oninput = (e) => { v[k] = e.target.value; save(); renderResult(); };
-  }
+  const c = cat(), i = state.subject[state.cat] ?? 0;
+  $('fields').innerHTML = `<label for="subject">${c.ask}</label>
+    <select id="subject">${c.subjects.map(([n], j) => `<option value="${j}"${j === i ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  $('subject').onchange = (e) => { state.subject[state.cat] = +e.target.value; save(); renderResult(); };
+}
+
+function renderOwn() {
+  const c = cat(), v = customOf(state.cat);
+  $('fields').innerHTML = `<div class="custom">
+    <div><label for="c-amount">Amount</label><input id="c-amount" inputmode="decimal" autocomplete="off" placeholder="Type a number" maxlength="20" value="${esc(v.amount)}"></div>
+    <div><label for="c-unit">Unit</label><select id="c-unit">${Object.keys(c.inputs).map((k) => `<option${k === v.unit ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+    <div class="wide"><label for="c-name">What is it? (optional)</label><input id="c-name" autocomplete="off" placeholder="${OWN_HINT[state.cat]}" maxlength="40" value="${esc(v.name)}"></div></div>`;
+  for (const k of ['name', 'amount', 'unit']) $(`c-${k}`).oninput = (e) => { v[k] = e.target.value; save(); renderResult(); };
 }
 
 /** Online place search. The current position is rounded to about 10 km before it is sent, to favour nearby matches. */

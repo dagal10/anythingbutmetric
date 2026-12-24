@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { metresBetween, niceNumber, measure, cleanQuery, findPlaces, realAnswer } from '../js/convert.js';
+import { metresBetween, niceNumber, measure, cleanQuery, findPlaces, realAnswer, parseAmount } from '../js/convert.js';
 import { CATEGORIES, PLACES } from '../js/data.js';
 import { ICONS } from '../js/icons.js';
 
@@ -30,6 +30,14 @@ test('measure picks singular, plural and fractions', () => {
   assert.equal(measure(1e6, { one: 'elephant', many: 'elephants', size: 1e7 }).noun, 'of an elephant');
 });
 
+test('typed amounts are read the way people write them', () => {
+  assert.equal(parseAmount('7,000'), 7000);
+  assert.equal(parseAmount('1,234,567.5'), 1234567.5);
+  assert.equal(parseAmount('1,5'), 1.5);
+  assert.equal(parseAmount(' .5 '), 0.5);
+  for (const bad of ['', '0', '-3', 'abc', '12abc', 'Infinity']) assert.equal(parseAmount(bad), null, bad);
+});
+
 test('questions are reduced to the place', () => {
   assert.equal(cleanQuery('How far away is Chicago from me?'), 'Chicago');
   assert.equal(cleanQuery('how far is the moon?'), 'the moon');
@@ -50,6 +58,7 @@ test('data is complete', () => {
     assert.ok(c.units.some((u) => u.id === c.first), id);
     assert.equal(new Set(c.units.map((u) => u.id)).size, c.units.length, id);
     for (const u of c.units) assert.ok(ICONS[u.icon] && u.size > 0 && u.many, `${id}/${u.id}`);
+    assert.ok(Object.values(c.inputs).every((v) => v > 0), id);
     for (const [name, v] of c.subjects ?? []) { assert.ok(v > 0, name); assert.ok(realAnswer(id, v)); }
   }
   for (const p of PLACES) assert.ok(p.away || (Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180), p.name);

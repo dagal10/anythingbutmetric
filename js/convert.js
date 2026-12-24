@@ -45,9 +45,17 @@ export function realAnswer(cat, v) {
   if (cat === 'volume') return `${f(v / 3.785411784)} gallons (${f(v)} liters)`;
   if (cat === 'speed') return `${f(v / 0.44704)} mph (${f(v * 3.6)} km/h)`;
   for (const [s, w] of [[31557600, 'years'], [86400, 'days'], [3600, 'hours'], [60, 'minutes']]) {
-    if (v >= s * 1.5) return `${f(v / s)} ${w}`;
+    if (v >= s * 2) return `${f(v / s)} ${w}`;
   }
   return `${f(v)} seconds`;
+}
+
+/** What someone typed -> a positive number, or null. Takes "7,000", "7 000" and a decimal comma as in "1,5". */
+export function parseAmount(text) {
+  let s = String(text).replace(/\s/g, '');
+  s = /^\d*,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+  const n = s ? Number(s) : NaN;
+  return n > 0 && Number.isFinite(n) ? n : null;
 }
 
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').toLowerCase();

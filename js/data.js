@@ -22,7 +22,8 @@ const LENGTH = [
 ];
 
 export const CATEGORIES = {
-  distance: { tab: 'Far', ask: 'How far is', icon: 'field', units: LENGTH, first: 'popsicle' },
+  distance: { tab: 'Far', ask: 'How far is', icon: 'field', units: LENGTH, first: 'popsicle',
+    inputs: { miles: 1609.344, km: 1000, ft: 0.3048, yards: 0.9144, m: 1 } },
   weight: {
     tab: 'Heavy', ask: 'How heavy is', icon: 'hippo', first: 'llama',
     inputs: { lb: 0.45359237, kg: 1, 'US tons': 907.18474, tonnes: 1000, oz: 0.028349523, g: 0.001 },

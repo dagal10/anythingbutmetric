@@ -1,5 +1,5 @@
 // Network first, so updates show up right away; the cache is for when there is no signal.
-const CACHE = 'abm-v1';
+const CACHE = 'abm-v2';
 const SHELL = ['./', 'css/app.css', 'js/app.js', 'js/data.js', 'js/icons.js', 'js/convert.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
