@@ -214,6 +214,15 @@ function combo(id, label, pick) {
   input.onblur = () => { close(); input.value = label(); };
 }
 
+/** iOS refuses without asking again once location is off, so say exactly where the switch is. */
+function blockedHelp() {
+  const ua = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPads claim to be Macs
+  if (!apple) return 'Location is blocked here. Type your city instead, or allow location in your browser settings.';
+  const app = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgiOS/.test(ua) ? 'Edge' : 'Safari Websites';
+  return `Your device is blocking location. Open Settings › Privacy & Security › Location Services, turn it on, then tap ${app} and choose “While Using the App”. Come back and try again, or just type your city.`;
+}
+
 function locate(asked) {
   const say = (t) => { if ($('status')) $('status').textContent = t; };
   if (!navigator.geolocation) return say('This browser can’t share your location. Type your city instead.');
@@ -225,7 +234,7 @@ function locate(asked) {
     save();
     if (state.cat === 'distance') renderResult();
   }, (err) => {
-    say(!asked ? '' : err.code === 1 ? 'Location is blocked here. Type your city instead, or allow location in your browser settings.'
+    say(!asked ? '' : err.code === 1 ? blockedHelp()
       : 'Couldn’t find you. Try again, or type your city.');
   }, { timeout: 15000, maximumAge: 60000 });
 }
